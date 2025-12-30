@@ -8,9 +8,8 @@ import re
 from io import BytesIO
 import base64
 from flask import Flask, jsonify
-
 from pprint import pprint
-
+from pathlib import Path
 
 def fetch_hardware(page):
     url = f"https://servicespub.prod.api.aws.grupokabum.com.br/catalog/v2/products-by-category/hardware?page_number={page}&page_size=100&facet_filters=&sort=most_searched&is_prime=false&payload_data=products_category_filters&include=gift"
@@ -128,15 +127,22 @@ def to_excel_bytes(data):
 
 app = Flask(__name__)
 
+DOWNLOADS_DIR = Path.home() / "Downloads"
+DOWNLOADS_DIR.mkdir(exist_ok=True)
 
 @app.route("/kabum", methods=["GET"])
 def kabum_endpoint():
     hardware_inicial_data = hardware_data("hardware")
     ram_sodimm_32 = filter_ram_sodimm_32(hardware_inicial_data)
-    excel_bytes = to_excel_bytes(ram_sodimm_32)
-    encoded = base64.b64encode(excel_bytes).decode("utf-8")
-    return jsonify({"filename": "hardware_products.xlsx", "file_base64": encoded})
-
+    file_path = DOWNLOADS_DIR / "hardware_products.xlsx"
+    to_excel(ram_sodimm_32, file_name=file_path)
+    return jsonify(
+        {
+            "message": "Arquivo salvo com sucesso.",
+            "saved_to": str(file_path),
+            "records": len(ram_sodimm_32),
+        }
+    )
 
 def main():
     hardware_inicial_data = hardware_data("hardware")
@@ -148,8 +154,9 @@ def main():
         sleep(0.05)
         print(item["url"])
 
-    to_excel(ram_sodimm_32, file_name="hardware_products.xlsx")    
-    
+    file_path = DOWNLOADS_DIR / "hardware_products.xlsx"
+    to_excel(ram_sodimm_32, file_name=file_path)
+    print(f"Arquivo salvo em: {file_path}")
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=8000)
